@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Customer Segmentation — K-Means Clustering</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --bg:#0a0c10;--bg2:#111318;--bg3:#181c24;--bg4:#1e2330;
+    --border:#ffffff12;--border2:#ffffff22;
+    --text:#f0f2f8;--text2:#9aa3b8;--text3:#5a6280;
+    --c0:#6c8fff;--c1:#ffb347;--c2:#ff6b9d;--c3:#4ecdc4;--c4:#a8ff78;
+    --c0b:#6c8fff22;--c1b:#ffb34722;--c2b:#ff6b9d22;--c3b:#4ecdc422;--c4b:#a8ff7822;
+    --radius:12px;--radius-sm:8px;
+  }
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--text);font-family:'Space Grotesk',sans-serif;min-height:100vh;overflow-x:hidden}
+
+  /* NAV */
+  nav{position:fixed;top:0;left:0;right:0;z-index:100;background:rgba(10,12,16,0.85);backdrop-filter:blur(16px);border-bottom:1px solid var(--border);padding:0 2rem}
+  .nav-inner{max-width:1200px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;height:60px}
+  .nav-logo{font-size:15px;font-weight:600;color:var(--text);letter-spacing:-0.3px}
+  .nav-logo span{color:var(--c0)}
+  .nav-links{display:flex;gap:1.5rem}
+  .nav-links a{color:var(--text2);text-decoration:none;font-size:13px;font-weight:500;transition:color .2s}
+  .nav-links a:hover{color:var(--text)}
+  .nav-badge{background:var(--c0b);color:var(--c0);padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600;border:1px solid #6c8fff33}
+
+  /* HERO */
+  .hero{min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:100px 2rem 4rem;position:relative;overflow:hidden}
+  .hero-bg{position:absolute;inset:0;background:radial-gradient(ellipse 80% 50% at 50% -20%,#6c8fff15,transparent),radial-gradient(ellipse 60% 40% at 80% 80%,#ff6b9d08,transparent),radial-gradient(ellipse 40% 30% at 20% 60%,#4ecdc408,transparent)}
+  .hero-grid{position:absolute;inset:0;background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);background-size:40px 40px;mask-image:radial-gradient(ellipse at center,black 0%,transparent 70%)}
+  .hero-content{position:relative;max-width:800px}
+  .hero-chip{display:inline-flex;align-items:center;gap:6px;background:var(--bg3);border:1px solid var(--border2);border-radius:20px;padding:5px 14px;font-size:12px;color:var(--text2);margin-bottom:2rem;font-family:'JetBrains Mono',monospace}
+  .dot{width:7px;height:7px;border-radius:50%;background:#4ecdc4;display:inline-block;animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(0.8)}}
+  .hero h1{font-size:clamp(2.4rem,6vw,4.5rem);font-weight:700;line-height:1.1;letter-spacing:-2px;margin-bottom:1.25rem}
+  .hero h1 .grad{background:linear-gradient(135deg,#6c8fff,#ff6b9d,#ffb347);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+  .hero p{font-size:1.1rem;color:var(--text2);max-width:540px;margin:0 auto 2.5rem;line-height:1.7}
+  .hero-stats{display:flex;gap:2rem;justify-content:center;flex-wrap:wrap}
+  .hstat{text-align:center}
+  .hstat-num{font-size:2.2rem;font-weight:700;letter-spacing:-1px}
+  .hstat-lbl{font-size:12px;color:var(--text3);margin-top:2px;font-family:'JetBrains Mono',monospace}
+  .scroll-hint{position:absolute;bottom:2rem;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--text3);font-size:12px}
+  .scroll-arrow{width:1px;height:40px;background:linear-gradient(var(--text3),transparent);animation:scrollarrow 1.5s ease-in-out infinite}
+  @keyframes scrollarrow{0%{opacity:0;transform:translateY(-10px)}50%{opacity:1}100%{opacity:0;transform:translateY(10px)}}
+
+  /* SECTIONS */
+  section{padding:6rem 2rem}
+  .container{max-width:1200px;margin:0 auto}
+  .section-label{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--c0);text-transform:uppercase;letter-spacing:2px;margin-bottom:.75rem}
+  .section-title{font-size:clamp(1.8rem,4vw,2.8rem);font-weight:700;letter-spacing:-1px;margin-bottom:.75rem}
+  .section-sub{color:var(--text2);font-size:1rem;line-height:1.7;max-width:600px;margin-bottom:3rem}
+
+  /* CLUSTER CARDS */
+  .clusters-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}
+  .cluster-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem;cursor:pointer;transition:all .2s;position:relative;overflow:hidden}
+  .cluster-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+  .cluster-card:nth-child(1)::before{background:var(--c0)}
+  .cluster-card:nth-child(2)::before{background:var(--c1)}
+  .cluster-card:nth-child(3)::before{background:var(--c2)}
+  .cluster-card:nth-child(4)::before{background:var(--c3)}
+  .cluster-card:nth-child(5)::before{background:var(--c4)}
+  .cluster-card:hover{border-color:var(--border2);transform:translateY(-3px);background:var(--bg3)}
+  .cluster-card.active{border-color:var(--border2);background:var(--bg3)}
+  .cc-emoji{font-size:2rem;margin-bottom:.75rem;display:block}
+  .cc-name{font-size:14px;font-weight:600;margin-bottom:.5rem;line-height:1.3}
+  .cc-count{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text3);margin-bottom:1rem}
+  .cc-metrics{display:flex;flex-direction:column;gap:.4rem}
+  .cc-metric{display:flex;justify-content:space-between;align-items:center;font-size:12px}
+  .cc-metric span:first-child{color:var(--text3)}
+  .cc-metric span:last-child{font-weight:600;font-family:'JetBrains Mono',monospace}
+  .cc-bar{height:3px;background:var(--bg4);border-radius:2px;margin-top:.35rem}
+  .cc-bar-fill{height:100%;border-radius:2px;transition:width .6s ease}
+  .cluster-card:nth-child(1) .cc-bar-fill{background:var(--c0)}
+  .cluster-card:nth-child(2) .cc-bar-fill{background:var(--c1)}
+  .cluster-card:nth-child(3) .cc-bar-fill{background:var(--c2)}
+  .cluster-card:nth-child(4) .cc-bar-fill{background:var(--c3)}
+  .cluster-card:nth-child(5) .cc-bar-fill{background:var(--c4)}
+
+  /* CHARTS SECTION */
+  .charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem}
+  @media(max-width:768px){.charts-grid{grid-template-columns:1fr}}
+  .chart-box{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem}
+  .chart-box.full{grid-column:1/-1}
+  .chart-title{font-size:13px;font-weight:600;margin-bottom:.25rem}
+  .chart-sub{font-size:11px;color:var(--text3);margin-bottom:1.25rem;font-family:'JetBrains Mono',monospace}
+
+  /* SCATTER */
+  #scatterCanvas{width:100%;cursor:crosshair}
+  .scatter-legend{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1rem}
+  .sleg{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2)}
+  .sleg-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+
+  /* TABLE */
+  .table-controls{display:flex;gap:.75rem;margin-bottom:1rem;flex-wrap:wrap;align-items:center}
+  .search-box{flex:1;min-width:200px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:.5rem .85rem;color:var(--text);font-family:inherit;font-size:13px;outline:none}
+  .search-box:focus{border-color:var(--border2)}
+  .filter-select{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:.5rem .85rem;color:var(--text);font-family:inherit;font-size:13px;outline:none;cursor:pointer}
+  .filter-select:focus{border-color:var(--border2)}
+  .tbl-wrap{overflow-x:auto;border-radius:var(--radius-sm);border:1px solid var(--border)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  thead{background:var(--bg3)}
+  th{padding:.75rem 1rem;text-align:left;font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border);white-space:nowrap}
+  td{padding:.65rem 1rem;border-bottom:1px solid var(--border);color:var(--text2);font-family:'JetBrains Mono',monospace;font-size:12px}
+  tr:last-child td{border-bottom:none}
+  tr:hover td{background:var(--bg3)}
+  .cluster-badge{padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;font-family:'Space Grotesk',sans-serif}
+  .cb0{background:var(--c0b);color:var(--c0);border:1px solid #6c8fff33}
+  .cb1{background:var(--c1b);color:var(--c1);border:1px solid #ffb34733}
+  .cb2{background:var(--c2b);color:var(--c2);border:1px solid #ff6b9d33}
+  .cb3{background:var(--c3b);color:var(--c3);border:1px solid #4ecdc433}
+  .cb4{background:var(--c4b);color:var(--c4);border:1px solid #a8ff7833}
+  .pg{display:flex;gap:.5rem;justify-content:flex-end;margin-top:1rem;align-items:center}
+  .pg-btn{background:var(--bg3);border:1px solid var(--border);color:var(--text2);padding:.4rem .75rem;border-radius:6px;cursor:pointer;font-family:'JetBrains Mono',monospace;font-size:12px;transition:all .2s}
+  .pg-btn:hover:not(:disabled){background:var(--bg4);color:var(--text)}
+  .pg-btn:disabled{opacity:.3;cursor:not-allowed}
+  .pg-btn.active{background:var(--c0);color:#fff;border-color:var(--c0)}
+  .pg-info{font-size:12px;color:var(--text3);font-family:'JetBrains Mono',monospace;margin-right:auto}
+
+  /* HOW IT WORKS */
+  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;counter-reset:step}
+  .step{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem;position:relative;counter-increment:step}
+  .step::before{content:counter(step,'0'counter(step));font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text3);display:block;margin-bottom:.75rem}
+  .step-icon{font-size:1.8rem;margin-bottom:.75rem}
+  .step h3{font-size:14px;font-weight:600;margin-bottom:.4rem}
+  .step p{font-size:12px;color:var(--text2);line-height:1.6}
+
+  /* CODE */
+  .code-box{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+  .code-header{background:var(--bg3);padding:.75rem 1.25rem;display:flex;align-items:center;gap:.5rem;border-bottom:1px solid var(--border)}
+  .code-dot{width:10px;height:10px;border-radius:50%}
+  .code-filename{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text3);margin-left:.5rem}
+  pre{padding:1.5rem;overflow-x:auto;font-family:'JetBrains Mono',monospace;font-size:12px;line-height:1.8;color:#cdd6f4}
+  .kw{color:#cba6f7}.fn{color:#89b4fa}.st{color:#a6e3a1}.cm{color:#6c7086;font-style:italic}.nb{color:#fab387}.op{color:#89dceb}
+
+  /* INSIGHTS */
+  .insights-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem}
+  .insight-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem}
+  .insight-card h3{font-size:14px;font-weight:600;margin-bottom:.6rem}
+  .insight-card p{font-size:13px;color:var(--text2);line-height:1.7}
+  .insight-tag{display:inline-block;font-size:10px;font-weight:600;padding:2px 8px;border-radius:4px;margin-bottom:.75rem;font-family:'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:.5px}
+  .tag-high{background:#ffb34722;color:#ffb347;border:1px solid #ffb34733}
+  .tag-low{background:#ff6b9d22;color:#ff6b9d;border:1px solid #ff6b9d33}
+  .tag-avg{background:#6c8fff22;color:#6c8fff;border:1px solid #6c8fff33}
+  .tag-warn{background:#4ecdc422;color:#4ecdc4;border:1px solid #4ecdc433}
+  .tag-opp{background:#a8ff7822;color:#a8ff78;border:1px solid #a8ff7833}
+
+  /* FOOTER */
+  footer{border-top:1px solid var(--border);padding:2rem;text-align:center;color:var(--text3);font-size:12px;font-family:'JetBrains Mono',monospace}
+  footer span{color:var(--c0)}
+
+  /* RESPONSIVE */
+  @media(max-width:600px){.nav-links{display:none}.hero-stats{gap:1rem}.hstat-num{font-size:1.6rem}}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-inner">
+    <div class="nav-logo">cluster<span>.ai</span></div>
+    <div class="nav-links">
+      <a href="#overview">Overview</a>
+      <a href="#clusters">Segments</a>
+      <a href="#charts">Analysis</a>
+      <a href="#data">Data</a>
+      <a href="#code">Code</a>
+    </div>
+    <div class="nav-badge">K = 5 &nbsp;|&nbsp; Silhouette 0.5547</div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero" id="overview">
+  <div class="hero-bg"></div>
+  <div class="hero-grid"></div>
+  <div class="hero-content">
+    <div class="hero-chip"><span class="dot"></span>Prodigy InfoTech · ML Internship · Task 1</div>
+    <h1>Customer<br/><span class="grad">Segmentation</span><br/>via K-Means</h1>
+    <p>Unsupervised machine learning applied to mall customer purchase history — discovering 5 distinct behavioral segments from 200 customers.</p>
+    <div class="hero-stats">
+      <div class="hstat"><div class="hstat-num" style="color:var(--c0)">200</div><div class="hstat-lbl">customers</div></div>
+      <div class="hstat"><div class="hstat-num" style="color:var(--c1)">5</div><div class="hstat-lbl">clusters</div></div>
+      <div class="hstat"><div class="hstat-num" style="color:var(--c2)">0.5547</div><div class="hstat-lbl">silhouette score</div></div>
+      <div class="hstat"><div class="hstat-num" style="color:var(--c3)">3</div><div class="hstat-lbl">features</div></div>
+    </div>
+  </div>
+  <div class="scroll-hint"><span>scroll</span><div class="scroll-arrow"></div></div>
+</section>
+
+<!-- CLUSTER CARDS -->
+<section id="clusters" style="padding-top:2rem">
+  <div class="container">
+    <div class="section-label">Customer Segments</div>
+    <h2 class="section-title">5 Distinct Clusters</h2>
+    <p class="section-sub">K-Means identified 5 natural groupings based on Annual Income and Spending Score. Click any card to highlight that segment in the scatter plot below.</p>
+    <div class="clusters-grid" id="clusterCards"></div>
+  </div>
+</section>
+
+<!-- CHARTS -->
+<section id="charts">
+  <div class="container">
+    <div class="section-label">Visual Analysis</div>
+    <h2 class="section-title">Cluster Deep Dive</h2>
+    <p class="section-sub">Explore the segmentation through multiple chart lenses — scatter distribution, elbow method, and demographic breakdowns.</p>
+    <div class="charts-grid">
+
+      <!-- SCATTER FULL WIDTH -->
+      <div class="chart-box full">
+        <div class="chart-title">Income vs Spending Score — Cluster Scatter</div>
+        <div class="chart-sub">Annual Income (k$) on X-axis · Spending Score (1–100) on Y-axis · each point = 1 customer</div>
+        <div style="position:relative;height:420px"><canvas id="scatterCanvas" role="img" aria-label="Scatter plot of customers by income vs spending score, colored by cluster">Customer scatter plot.</canvas></div>
+        <div class="scatter-legend" id="scatterLegend"></div>
+      </div>
+
+      <!-- ELBOW -->
+      <div class="chart-box">
+        <div class="chart-title">Elbow Method</div>
+        <div class="chart-sub">WCSS inertia vs number of clusters K</div>
+        <div style="position:relative;height:260px"><canvas id="elbowCanvas" role="img" aria-label="Elbow method chart showing inertia vs K">Elbow curve.</canvas></div>
+      </div>
+
+      <!-- SILHOUETTE -->
+      <div class="chart-box">
+        <div class="chart-title">Silhouette Score by K</div>
+        <div class="chart-sub">Higher = better-defined clusters · peak at K=5</div>
+        <div style="position:relative;height:260px"><canvas id="silCanvas" role="img" aria-label="Silhouette score vs K, peaking at K=5">Silhouette chart.</canvas></div>
+      </div>
+
+      <!-- CLUSTER SIZE BAR -->
+      <div class="chart-box">
+        <div class="chart-title">Cluster Size Distribution</div>
+        <div class="chart-sub">Number of customers per segment</div>
+        <div style="position:relative;height:260px"><canvas id="sizeCanvas" role="img" aria-label="Bar chart of customer count per cluster">Cluster sizes.</canvas></div>
+      </div>
+
+      <!-- GENDER PIE -->
+      <div class="chart-box">
+        <div class="chart-title">Gender Distribution by Cluster</div>
+        <div class="chart-sub">Male vs Female percentage per segment</div>
+        <div style="position:relative;height:260px"><canvas id="genderCanvas" role="img" aria-label="Grouped bar chart of gender distribution per cluster">Gender chart.</canvas></div>
+      </div>
+
+      <!-- RADAR FULL WIDTH -->
+      <div class="chart-box full">
+        <div class="chart-title">Cluster Profile Radar</div>
+        <div class="chart-sub">Normalized comparison of Age, Income, and Spending Score across all 5 segments</div>
+        <div style="position:relative;height:380px"><canvas id="radarCanvas" role="img" aria-label="Radar chart comparing cluster profiles">Radar chart.</canvas></div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section style="background:var(--bg2);border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+  <div class="container">
+    <div class="section-label">Algorithm</div>
+    <h2 class="section-title">How K-Means Works</h2>
+    <p class="section-sub">K-Means is an iterative unsupervised algorithm that partitions data into K clusters by minimizing within-cluster variance.</p>
+    <div class="steps">
+      <div class="step"><div class="step-icon">🎯</div><h3>Choose K</h3><p>Select the number of clusters. We determined K=5 using the Elbow Method and Silhouette Analysis.</p></div>
+      <div class="step"><div class="step-icon">📍</div><h3>Initialize Centroids</h3><p>Randomly place K centroids in the feature space. We use K-Means++ for smarter initialization.</p></div>
+      <div class="step"><div class="step-icon">📏</div><h3>Assign Points</h3><p>Each customer is assigned to the nearest centroid using Euclidean distance in standardized feature space.</p></div>
+      <div class="step"><div class="step-icon">🔄</div><h3>Update Centroids</h3><p>Recompute each centroid as the mean of all assigned points. Repeat steps 3–4 until convergence.</p></div>
+      <div class="step"><div class="step-icon">✅</div><h3>Evaluate</h3><p>Measure cluster quality using Silhouette Score (0.5547) — indicating well-separated clusters.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- DATA TABLE -->
+<section id="data">
+  <div class="container">
+    <div class="section-label">Dataset Explorer</div>
+    <h2 class="section-title">All 200 Customers</h2>
+    <p class="section-sub">Browse, search, and filter every customer record with their assigned cluster label.</p>
+    <div class="table-controls">
+      <input class="search-box" id="searchBox" placeholder="Search by ID, gender, cluster..." type="text"/>
+      <select class="filter-select" id="clusterFilter">
+        <option value="">All Clusters</option>
+      </select>
+      <select class="filter-select" id="genderFilter">
+        <option value="">All Genders</option>
+        <option value="Male">Male</option>
+        <option value="Female">Female</option>
+      </select>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th><th>Gender</th><th>Age</th><th>Income (k$)</th><th>Spending</th><th>Cluster</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:1rem;flex-wrap:wrap;gap:.5rem">
+      <div class="pg-info" id="pgInfo"></div>
+      <div class="pg" id="pagination"></div>
+    </div>
+  </div>
+</section>
+
+<!-- INSIGHTS -->
+<section style="background:var(--bg2);border-top:1px solid var(--border)">
+  <div class="container">
+    <div class="section-label">Business Intelligence</div>
+    <h2 class="section-title">Actionable Insights</h2>
+    <p class="section-sub">What each cluster means for retail marketing strategy and customer engagement.</p>
+    <div class="insights-grid">
+      <div class="insight-card"><div class="insight-tag tag-high">Priority Target</div><h3>High Income, High Spend (39 customers)</h3><p>Young affluent shoppers (avg age 32.7) who love to spend. These are your VIP customers — loyalty programs, exclusive previews, and premium product bundles will delight them.</p></div>
+      <div class="insight-card"><div class="insight-tag tag-warn">Re-engage</div><h3>High Income, Low Spend (35 customers)</h3><p>Wealthy but frugal — they have money but aren't spending it here. Offer personalized luxury items, curated recommendations, or exclusive events to convert their potential.</p></div>
+      <div class="insight-card"><div class="insight-tag tag-low">Nurture</div><h3>Low Income, High Spend (22 customers)</h3><p>Young impulsive buyers (avg age 25.3) spending beyond their means. Consider budget-friendly loyalty rewards, EMI options, and value packs to retain without encouraging debt.</p></div>
+      <div class="insight-card"><div class="insight-tag tag-opp">Opportunity</div><h3>Low Income, Low Spend (23 customers)</h3><p>Conservative shoppers — older demographic (avg 45.2 yrs). Promotions, discounts, and essential product categories work best. Price sensitivity is high.</p></div>
+      <div class="insight-card"><div class="insight-tag tag-avg">Majority</div><h3>Average Customers (81 customers)</h3><p>The largest segment — the steady backbone. Standard marketing, seasonal campaigns, and moderate promotions work well. Focus on consistent engagement and upselling.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- CODE -->
+<section id="code">
+  <div class="container">
+    <div class="section-label">Source Code</div>
+    <h2 class="section-title">Python Implementation</h2>
+    <p class="section-sub">Complete scikit-learn K-Means clustering pipeline with preprocessing, model selection, and evaluation.</p>
+    <div class="code-box">
+      <div class="code-header">
+        <div class="code-dot" style="background:#ff5f57"></div>
+        <div class="code-dot" style="background:#ffbd2e"></div>
+        <div class="code-dot" style="background:#28c840"></div>
+        <span class="code-filename">kmeans_clustering.py</span>
+      </div>
+      <pre><span class="cm"># ============================================================</span>
+<span class="cm"># Prodigy InfoTech — ML Internship Task 1</span>
+<span class="cm"># K-Means Customer Segmentation</span>
+<span class="cm"># Dataset: Mall_Customers.csv (Kaggle)</span>
+<span class="cm"># ============================================================</span>
+
+<span class="kw">import</span> pandas <span class="kw">as</span> pd
+<span class="kw">import</span> numpy <span class="kw">as</span> np
+<span class="kw">from</span> sklearn.preprocessing <span class="kw">import</span> StandardScaler
+<span class="kw">from</span> sklearn.cluster <span class="kw">import</span> KMeans
+<span class="kw">from</span> sklearn.metrics <span class="kw">import</span> silhouette_score
+<span class="kw">import</span> matplotlib.pyplot <span class="kw">as</span> plt
+<span class="kw">import</span> seaborn <span class="kw">as</span> sns
+
+<span class="cm"># ── 1. Load & Explore ─────────────────────────────────────</span>
+df = pd.<span class="fn">read_csv</span>(<span class="st">'Mall_Customers.csv'</span>)
+<span class="fn">print</span>(df.<span class="fn">head</span>())
+<span class="fn">print</span>(df.<span class="fn">describe</span>())
+<span class="fn">print</span>(df.<span class="fn">isnull</span>().<span class="fn">sum</span>())  <span class="cm"># No missing values</span>
+
+<span class="cm"># ── 2. Feature Selection ──────────────────────────────────</span>
+X = df[[<span class="st">'Annual Income (k$)'</span>, <span class="st">'Spending Score (1-100)'</span>]].<span class="fn">values</span>
+
+<span class="cm"># ── 3. Standardize Features ───────────────────────────────</span>
+scaler = <span class="fn">StandardScaler</span>()
+X_scaled = scaler.<span class="fn">fit_transform</span>(X)
+
+<span class="cm"># ── 4. Elbow Method — Find Optimal K ─────────────────────</span>
+inertias, sil_scores = [], []
+<span class="kw">for</span> k <span class="kw">in</span> <span class="fn">range</span>(<span class="nb">2</span>, <span class="nb">11</span>):
+    km = <span class="fn">KMeans</span>(n_clusters=k, random_state=<span class="nb">42</span>, n_init=<span class="nb">10</span>)
+    km.<span class="fn">fit</span>(X_scaled)
+    inertias.<span class="fn">append</span>(km.inertia_)
+    sil_scores.<span class="fn">append</span>(<span class="fn">silhouette_score</span>(X_scaled, km.labels_))
+
+<span class="cm"># ── 5. Train Final Model (K=5) ────────────────────────────</span>
+K = <span class="nb">5</span>
+kmeans = <span class="fn">KMeans</span>(n_clusters=K, random_state=<span class="nb">42</span>, n_init=<span class="nb">10</span>)
+df[<span class="st">'Cluster'</span>] = kmeans.<span class="fn">fit_predict</span>(X_scaled)
+
+<span class="cm"># ── 6. Evaluate ───────────────────────────────────────────</span>
+score = <span class="fn">silhouette_score</span>(X_scaled, df[<span class="st">'Cluster'</span>])
+<span class="fn">print</span>(<span class="st">f"Silhouette Score: </span>{score:<span class="op">.4f</span>}<span class="st">"</span>)  <span class="cm"># → 0.5547</span>
+
+<span class="cm"># ── 7. Cluster Summary ────────────────────────────────────</span>
+summary = df.<span class="fn">groupby</span>(<span class="st">'Cluster'</span>)[[
+    <span class="st">'Age'</span>, <span class="st">'Annual Income (k$)'</span>, <span class="st">'Spending Score (1-100)'</span>
+]].<span class="fn">mean</span>().<span class="fn">round</span>(<span class="nb">1</span>)
+<span class="fn">print</span>(summary)
+
+<span class="cm"># ── 8. Visualize ──────────────────────────────────────────</span>
+colors = [<span class="st">'#6c8fff'</span>, <span class="st">'#ffb347'</span>, <span class="st">'#ff6b9d'</span>, <span class="st">'#4ecdc4'</span>, <span class="st">'#a8ff78'</span>]
+plt.figure(figsize=(<span class="nb">10</span>, <span class="nb">7</span>))
+<span class="kw">for</span> i <span class="kw">in</span> <span class="fn">range</span>(K):
+    mask = df[<span class="st">'Cluster'</span>] <span class="op">==</span> i
+    plt.<span class="fn">scatter</span>(
+        df[mask][<span class="st">'Annual Income (k$)'</span>],
+        df[mask][<span class="st">'Spending Score (1-100)'</span>],
+        c=colors[i], label=<span class="st">f'Cluster </span>{i}<span class="st">'</span>, s=<span class="nb">80</span>, alpha=<span class="nb">0.8</span>
+    )
+plt.scatter(
+    scaler.<span class="fn">inverse_transform</span>(kmeans.cluster_centers_)[:, <span class="nb">0</span>],
+    scaler.<span class="fn">inverse_transform</span>(kmeans.cluster_centers_)[:, <span class="nb">1</span>],
+    c=<span class="st">'white'</span>, marker=<span class="st">'X'</span>, s=<span class="nb">200</span>, zorder=<span class="nb">10</span>, label=<span class="st">'Centroids'</span>
+)
+plt.<span class="fn">xlabel</span>(<span class="st">'Annual Income (k$)'</span>)
+plt.<span class="fn">ylabel</span>(<span class="st">'Spending Score (1-100)'</span>)
+plt.<span class="fn">title</span>(<span class="st">'K-Means Customer Segmentation'</span>)
+plt.<span class="fn">legend</span>()
+plt.<span class="fn">tight_layout</span>()
+plt.<span class="fn">savefig</span>(<span class="st">'cluster_plot.png'</span>, dpi=<span class="nb">150</span>)
+plt.<span class="fn">show</span>()</pre>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  Built by a <span>B.Tech AI&DS — 7th Semester</span> student &nbsp;·&nbsp; Prodigy InfoTech ML Internship — Task 1 &nbsp;·&nbsp; Dataset: Kaggle Mall Customers
+</footer>
+
+<script>
+const DATA = {"elbow":{"k_values":[2,3,4,5,6,7,8,9,10],"inertias":[269.69,157.7,108.92,65.57,55.06,44.86,37.23,32.39,29.98],"silhouette":[0.3213,0.4666,0.4939,0.5547,0.5399,0.5281,0.4552,0.4571,0.4432]},"clusters":[{"id":0,"name":"📊 Average Customers","count":81,"avg_income":55.3,"avg_spending":49.5,"avg_age":42.7,"male_pct":40.7,"female_pct":59.3},{"id":1,"name":"🌟 High Income, High Spend","count":39,"avg_income":86.5,"avg_spending":82.1,"avg_age":32.7,"male_pct":46.2,"female_pct":53.8},{"id":2,"name":"🛍️ Low Income, High Spend","count":22,"avg_income":25.7,"avg_spending":79.4,"avg_age":25.3,"male_pct":40.9,"female_pct":59.1},{"id":3,"name":"💼 High Income, Low Spend","count":35,"avg_income":88.2,"avg_spending":17.1,"avg_age":41.1,"male_pct":54.3,"female_pct":45.7},{"id":4,"name":"💰 Low Income, Low Spend","count":23,"avg_income":26.3,"avg_spending":20.9,"avg_age":45.2,"male_pct":39.1,"female_pct":60.9}],"customers":[{"id":1,"gender":"Male","age":19,"income":15,"spending":39,"cluster":4},{"id":2,"gender":"Male","age":21,"income":15,"spending":81,"cluster":2},{"id":3,"gender":"Female","age":20,"income":16,"spending":6,"cluster":4},{"id":4,"gender":"Female","age":23,"income":16,"spending":77,"cluster":2},{"id":5,"gender":"Female","age":31,"income":17,"spending":40,"cluster":4},{"id":6,"gender":"Female","age":22,"income":17,"spending":76,"cluster":2},{"id":7,"gender":"Female","age":35,"income":18,"spending":6,"cluster":4},{"id":8,"gender":"Female","age":23,"income":18,"spending":94,"cluster":2},{"id":9,"gender":"Male","age":64,"income":19,"spending":3,"cluster":4},{"id":10,"gender":"Female","age":30,"income":19,"spending":72,"cluster":2},{"id":11,"gender":"Male","age":67,"income":19,"spending":14,"cluster":4},{"id":12,"gender":"Female","age":35,"income":19,"spending":99,"cluster":2},{"id":13,"gender":"Female","age":58,"income":20,"spending":15,"cluster":4},{"id":14,"gender":"Female","age":24,"income":20,"spending":77,"cluster":2},{"id":15,"gender":"Male","age":37,"income":20,"spending":13,"cluster":4},{"id":16,"gender":"Male","age":22,"income":20,"spending":79,"cluster":2},{"id":17,"gender":"Female","age":35,"income":21,"spending":35,"cluster":4},{"id":18,"gender":"Male","age":20,"income":21,"spending":66,"cluster":2},{"id":19,"gender":"Male","age":52,"income":23,"spending":29,"cluster":4},{"id":20,"gender":"Female","age":35,"income":23,"spending":98,"cluster":2},{"id":21,"gender":"Male","age":35,"income":24,"spending":35,"cluster":4},{"id":22,"gender":"Male","age":25,"income":24,"spending":73,"cluster":2},{"id":23,"gender":"Female","age":46,"income":25,"spending":5,"cluster":4},{"id":24,"gender":"Male","age":31,"income":25,"spending":73,"cluster":2},{"id":25,"gender":"Female","age":54,"income":28,"spending":14,"cluster":4},{"id":26,"gender":"Male","age":29,"income":28,"spending":82,"cluster":2},{"id":27,"gender":"Female","age":45,"income":28,"spending":32,"cluster":4},{"id":28,"gender":"Male","age":35,"income":28,"spending":61,"cluster":2},{"id":29,"gender":"Female","age":40,"income":29,"spending":31,"cluster":4},{"id":30,"gender":"Female","age":23,"income":29,"spending":87,"cluster":2},{"id":31,"gender":"Male","age":60,"income":30,"spending":4,"cluster":4},{"id":32,"gender":"Female","age":21,"income":30,"spending":73,"cluster":2},{"id":33,"gender":"Male","age":53,"income":33,"spending":4,"cluster":4},{"id":34,"gender":"Male","age":18,"income":33,"spending":92,"cluster":2},{"id":35,"gender":"Female","age":49,"income":33,"spending":14,"cluster":4},{"id":36,"gender":"Female","age":21,"income":33,"spending":81,"cluster":2},{"id":37,"gender":"Female","age":42,"income":34,"spending":17,"cluster":4},{"id":38,"gender":"Female","age":30,"income":34,"spending":73,"cluster":2},{"id":39,"gender":"Female","age":36,"income":37,"spending":26,"cluster":4},{"id":40,"gender":"Female","age":20,"income":37,"spending":75,"cluster":2},{"id":41,"gender":"Female","age":65,"income":38,"spending":35,"cluster":4},{"id":42,"gender":"Male","age":24,"income":38,"spending":92,"cluster":2},{"id":43,"gender":"Male","age":48,"income":39,"spending":36,"cluster":4},{"id":44,"gender":"Female","age":31,"income":39,"spending":61,"cluster":0},{"id":45,"gender":"Female","age":49,"income":39,"spending":28,"cluster":4},{"id":46,"gender":"Female","age":24,"income":39,"spending":65,"cluster":2},{"id":47,"gender":"Female","age":50,"income":40,"spending":55,"cluster":0},{"id":48,"gender":"Female","age":27,"income":40,"spending":47,"cluster":0},{"id":49,"gender":"Female","age":29,"income":40,"spending":42,"cluster":0},{"id":50,"gender":"Female","age":31,"income":40,"spending":42,"cluster":0},{"id":51,"gender":"Female","age":49,"income":42,"spending":52,"cluster":0},{"id":52,"gender":"Male","age":33,"income":42,"spending":60,"cluster":0},{"id":53,"gender":"Female","age":31,"income":43,"spending":54,"cluster":0},{"id":54,"gender":"Male","age":59,"income":43,"spending":60,"cluster":0},{"id":55,"gender":"Female","age":50,"income":43,"spending":45,"cluster":0},{"id":56,"gender":"Male","age":47,"income":43,"spending":41,"cluster":0},{"id":57,"gender":"Female","age":51,"income":44,"spending":50,"cluster":0},{"id":58,"gender":"Male","age":69,"income":44,"spending":46,"cluster":0},{"id":59,"gender":"Female","age":27,"income":46,"spending":51,"cluster":0},{"id":60,"gender":"Male","age":53,"income":46,"spending":46,"cluster":0},{"id":61,"gender":"Male","age":70,"income":46,"spending":56,"cluster":0},{"id":62,"gender":"Male","age":19,"income":46,"spending":55,"cluster":0},{"id":63,"gender":"Female","age":67,"income":47,"spending":52,"cluster":0},{"id":64,"gender":"Female","age":54,"income":47,"spending":59,"cluster":0},{"id":65,"gender":"Male","age":63,"income":48,"spending":51,"cluster":0},{"id":66,"gender":"Male","age":18,"income":48,"spending":59,"cluster":0},{"id":67,"gender":"Female","age":43,"income":48,"spending":50,"cluster":0},{"id":68,"gender":"Female","age":68,"income":48,"spending":48,"cluster":0},{"id":69,"gender":"Male","age":19,"income":48,"spending":59,"cluster":0},{"id":70,"gender":"Female","age":32,"income":48,"spending":47,"cluster":0},{"id":71,"gender":"Male","age":70,"income":49,"spending":55,"cluster":0},{"id":72,"gender":"Female","age":47,"income":49,"spending":42,"cluster":0},{"id":73,"gender":"Female","age":60,"income":50,"spending":49,"cluster":0},{"id":74,"gender":"Female","age":60,"income":50,"spending":56,"cluster":0},{"id":75,"gender":"Male","age":59,"income":54,"spending":47,"cluster":0},{"id":76,"gender":"Male","age":26,"income":54,"spending":54,"cluster":0},{"id":77,"gender":"Female","age":45,"income":54,"spending":53,"cluster":0},{"id":78,"gender":"Male","age":40,"income":54,"spending":48,"cluster":0},{"id":79,"gender":"Female","age":23,"income":54,"spending":52,"cluster":0},{"id":80,"gender":"Female","age":49,"income":54,"spending":42,"cluster":0},{"id":81,"gender":"Male","age":57,"income":54,"spending":51,"cluster":0},{"id":82,"gender":"Male","age":38,"income":54,"spending":55,"cluster":0},{"id":83,"gender":"Male","age":67,"income":54,"spending":41,"cluster":0},{"id":84,"gender":"Female","age":46,"income":54,"spending":44,"cluster":0},{"id":85,"gender":"Female","age":21,"income":54,"spending":57,"cluster":0},{"id":86,"gender":"Male","age":48,"income":54,"spending":46,"cluster":0},{"id":87,"gender":"Female","age":55,"income":57,"spending":58,"cluster":0},{"id":88,"gender":"Female","age":22,"income":57,"spending":55,"cluster":0},{"id":89,"gender":"Female","age":34,"income":58,"spending":60,"cluster":0},{"id":90,"gender":"Female","age":50,"income":58,"spending":46,"cluster":0},{"id":91,"gender":"Female","age":68,"income":59,"spending":55,"cluster":0},{"id":92,"gender":"Male","age":18,"income":59,"spending":41,"cluster":0},{"id":93,"gender":"Male","age":48,"income":60,"spending":49,"cluster":0},{"id":94,"gender":"Female","age":40,"income":60,"spending":40,"cluster":0},{"id":95,"gender":"Female","age":32,"income":60,"spending":42,"cluster":0},{"id":96,"gender":"Male","age":24,"income":60,"spending":52,"cluster":0},{"id":97,"gender":"Female","age":47,"income":60,"spending":47,"cluster":0},{"id":98,"gender":"Female","age":27,"income":60,"spending":50,"cluster":0},{"id":99,"gender":"Male","age":48,"income":61,"spending":42,"cluster":0},{"id":100,"gender":"Male","age":20,"income":61,"spending":49,"cluster":0},{"id":101,"gender":"Female","age":23,"income":62,"spending":41,"cluster":0},{"id":102,"gender":"Female","age":49,"income":62,"spending":48,"cluster":0},{"id":103,"gender":"Male","age":67,"income":62,"spending":59,"cluster":0},{"id":104,"gender":"Male","age":26,"income":62,"spending":55,"cluster":0},{"id":105,"gender":"Male","age":49,"income":62,"spending":56,"cluster":0},{"id":106,"gender":"Female","age":21,"income":62,"spending":42,"cluster":0},{"id":107,"gender":"Female","age":66,"income":63,"spending":50,"cluster":0},{"id":108,"gender":"Male","age":54,"income":63,"spending":46,"cluster":0},{"id":109,"gender":"Male","age":68,"income":63,"spending":43,"cluster":0},{"id":110,"gender":"Male","age":66,"income":63,"spending":48,"cluster":0},{"id":111,"gender":"Male","age":65,"income":63,"spending":52,"cluster":0},{"id":112,"gender":"Female","age":19,"income":63,"spending":54,"cluster":0},{"id":113,"gender":"Female","age":38,"income":64,"spending":42,"cluster":0},{"id":114,"gender":"Male","age":19,"income":64,"spending":46,"cluster":0},{"id":115,"gender":"Female","age":18,"income":65,"spending":48,"cluster":0},{"id":116,"gender":"Female","age":19,"income":65,"spending":50,"cluster":0},{"id":117,"gender":"Female","age":63,"income":65,"spending":43,"cluster":0},{"id":118,"gender":"Female","age":49,"income":65,"spending":59,"cluster":0},{"id":119,"gender":"Female","age":51,"income":67,"spending":43,"cluster":0},{"id":120,"gender":"Female","age":50,"income":67,"spending":57,"cluster":0},{"id":121,"gender":"Male","age":27,"income":67,"spending":56,"cluster":0},{"id":122,"gender":"Female","age":38,"income":67,"spending":40,"cluster":0},{"id":123,"gender":"Female","age":40,"income":69,"spending":58,"cluster":0},{"id":124,"gender":"Male","age":39,"income":69,"spending":91,"cluster":1},{"id":125,"gender":"Female","age":23,"income":70,"spending":29,"cluster":3},{"id":126,"gender":"Female","age":31,"income":70,"spending":77,"cluster":1},{"id":127,"gender":"Male","age":43,"income":71,"spending":35,"cluster":0},{"id":128,"gender":"Male","age":40,"income":71,"spending":95,"cluster":1},{"id":129,"gender":"Male","age":59,"income":71,"spending":11,"cluster":3},{"id":130,"gender":"Male","age":38,"income":71,"spending":75,"cluster":1},{"id":131,"gender":"Male","age":47,"income":71,"spending":9,"cluster":3},{"id":132,"gender":"Male","age":39,"income":71,"spending":75,"cluster":1},{"id":133,"gender":"Female","age":25,"income":72,"spending":34,"cluster":0},{"id":134,"gender":"Female","age":31,"income":72,"spending":71,"cluster":1},{"id":135,"gender":"Male","age":20,"income":73,"spending":5,"cluster":3},{"id":136,"gender":"Female","age":29,"income":73,"spending":88,"cluster":1},{"id":137,"gender":"Female","age":44,"income":73,"spending":7,"cluster":3},{"id":138,"gender":"Male","age":32,"income":73,"spending":73,"cluster":1},{"id":139,"gender":"Male","age":19,"income":74,"spending":10,"cluster":3},{"id":140,"gender":"Female","age":35,"income":74,"spending":72,"cluster":1},{"id":141,"gender":"Female","age":57,"income":75,"spending":5,"cluster":3},{"id":142,"gender":"Male","age":32,"income":75,"spending":93,"cluster":1},{"id":143,"gender":"Female","age":28,"income":76,"spending":40,"cluster":0},{"id":144,"gender":"Female","age":32,"income":76,"spending":87,"cluster":1},{"id":145,"gender":"Male","age":25,"income":77,"spending":12,"cluster":3},{"id":146,"gender":"Male","age":28,"income":77,"spending":97,"cluster":1},{"id":147,"gender":"Male","age":48,"income":77,"spending":36,"cluster":3},{"id":148,"gender":"Female","age":32,"income":77,"spending":74,"cluster":1},{"id":149,"gender":"Female","age":34,"income":78,"spending":22,"cluster":3},{"id":150,"gender":"Male","age":34,"income":78,"spending":90,"cluster":1},{"id":151,"gender":"Male","age":43,"income":78,"spending":17,"cluster":3},{"id":152,"gender":"Male","age":39,"income":78,"spending":88,"cluster":1},{"id":153,"gender":"Female","age":44,"income":78,"spending":20,"cluster":3},{"id":154,"gender":"Female","age":38,"income":78,"spending":76,"cluster":1},{"id":155,"gender":"Female","age":47,"income":78,"spending":16,"cluster":3},{"id":156,"gender":"Female","age":27,"income":78,"spending":89,"cluster":1},{"id":157,"gender":"Male","age":37,"income":78,"spending":1,"cluster":3},{"id":158,"gender":"Female","age":30,"income":78,"spending":78,"cluster":1},{"id":159,"gender":"Male","age":34,"income":78,"spending":1,"cluster":3},{"id":160,"gender":"Female","age":30,"income":78,"spending":73,"cluster":1},{"id":161,"gender":"Female","age":56,"income":79,"spending":35,"cluster":3},{"id":162,"gender":"Female","age":29,"income":79,"spending":83,"cluster":1},{"id":163,"gender":"Male","age":19,"income":81,"spending":5,"cluster":3},{"id":164,"gender":"Female","age":31,"income":81,"spending":93,"cluster":1},{"id":165,"gender":"Male","age":50,"income":85,"spending":26,"cluster":3},{"id":166,"gender":"Female","age":36,"income":85,"spending":75,"cluster":1},{"id":167,"gender":"Male","age":42,"income":86,"spending":20,"cluster":3},{"id":168,"gender":"Female","age":33,"income":86,"spending":95,"cluster":1},{"id":169,"gender":"Female","age":36,"income":87,"spending":27,"cluster":3},{"id":170,"gender":"Male","age":32,"income":87,"spending":63,"cluster":1},{"id":171,"gender":"Male","age":40,"income":87,"spending":13,"cluster":3},{"id":172,"gender":"Male","age":28,"income":87,"spending":75,"cluster":1},{"id":173,"gender":"Male","age":36,"income":87,"spending":10,"cluster":3},{"id":174,"gender":"Male","age":36,"income":87,"spending":92,"cluster":1},{"id":175,"gender":"Female","age":52,"income":88,"spending":13,"cluster":3},{"id":176,"gender":"Female","age":30,"income":88,"spending":86,"cluster":1},{"id":177,"gender":"Male","age":58,"income":88,"spending":15,"cluster":3},{"id":178,"gender":"Male","age":27,"income":88,"spending":69,"cluster":1},{"id":179,"gender":"Male","age":59,"income":93,"spending":14,"cluster":3},{"id":180,"gender":"Male","age":35,"income":93,"spending":90,"cluster":1},{"id":181,"gender":"Female","age":37,"income":97,"spending":32,"cluster":3},{"id":182,"gender":"Female","age":32,"income":97,"spending":86,"cluster":1},{"id":183,"gender":"Male","age":46,"income":98,"spending":15,"cluster":3},{"id":184,"gender":"Female","age":29,"income":98,"spending":88,"cluster":1},{"id":185,"gender":"Female","age":41,"income":99,"spending":39,"cluster":3},{"id":186,"gender":"Male","age":30,"income":99,"spending":97,"cluster":1},{"id":187,"gender":"Female","age":54,"income":101,"spending":24,"cluster":3},{"id":188,"gender":"Male","age":28,"income":101,"spending":68,"cluster":1},{"id":189,"gender":"Female","age":41,"income":103,"spending":17,"cluster":3},{"id":190,"gender":"Female","age":36,"income":103,"spending":85,"cluster":1},{"id":191,"gender":"Female","age":34,"income":103,"spending":23,"cluster":3},{"id":192,"gender":"Female","age":32,"income":103,"spending":69,"cluster":1},{"id":193,"gender":"Male","age":33,"income":113,"spending":8,"cluster":3},{"id":194,"gender":"Female","age":38,"income":113,"spending":91,"cluster":1},{"id":195,"gender":"Female","age":47,"income":120,"spending":16,"cluster":3},{"id":196,"gender":"Female","age":35,"income":120,"spending":79,"cluster":1},{"id":197,"gender":"Female","age":45,"income":126,"spending":28,"cluster":3},{"id":198,"gender":"Male","age":32,"income":126,"spending":74,"cluster":1},{"id":199,"gender":"Male","age":32,"income":137,"spending":18,"cluster":3},{"id":200,"gender":"Male","age":30,"income":137,"spending":83,"cluster":1}]};
+
+const COLORS = ['#6c8fff','#ffb347','#ff6b9d','#4ecdc4','#a8ff78'];
+const COLORS_ALPHA = ['rgba(108,143,255,0.18)','rgba(255,179,71,0.18)','rgba(255,107,157,0.18)','rgba(78,205,196,0.18)','rgba(168,255,120,0.18)'];
+const CLUSTER_NAMES = ['Average Customers','High Income, High Spend','Low Income, High Spend','High Income, Low Spend','Low Income, Low Spend'];
+
+// ── Cluster Cards ──────────────────────────────────────────
+let activeCluster = null;
+function buildClusterCards(){
+  const grid = document.getElementById('clusterCards');
+  DATA.clusters.forEach((c,i)=>{
+    const emojis=['📊','🌟','🛍️','💼','💰'];
+    const maxInc=137, maxSpend=100, maxAge=70;
+    grid.innerHTML += `
+    <div class="cluster-card" onclick="filterCluster(${c.id})" id="cc${c.id}">
+      <span class="cc-emoji">${emojis[i]}</span>
+      <div class="cc-name">${c.name.replace(/^[^\s]+\s/,'')}</div>
+      <div class="cc-count">${c.count} customers &nbsp;·&nbsp; ${((c.count/200)*100).toFixed(1)}%</div>
+      <div class="cc-metrics">
+        <div class="cc-metric"><span>Avg Income</span><span>$${c.avg_income}k</span></div>
+        <div class="cc-bar"><div class="cc-bar-fill" style="width:${(c.avg_income/maxInc*100).toFixed(1)}%"></div></div>
+        <div class="cc-metric"><span>Avg Spending</span><span>${c.avg_spending}/100</span></div>
+        <div class="cc-bar"><div class="cc-bar-fill" style="width:${c.avg_spending}%"></div></div>
+        <div class="cc-metric"><span>Avg Age</span><span>${c.avg_age} yrs</span></div>
+        <div class="cc-bar"><div class="cc-bar-fill" style="width:${(c.avg_age/maxAge*100).toFixed(1)}%"></div></div>
+      </div>
+    </div>`;
+  });
+}
+
+function filterCluster(id){
+  if(activeCluster===id){activeCluster=null}else{activeCluster=id}
+  document.querySelectorAll('.cluster-card').forEach(c=>c.classList.remove('active'));
+  if(activeCluster!==null) document.getElementById('cc'+activeCluster).classList.add('active');
+  updateScatter();
+  document.getElementById('clusterFilter').value = activeCluster===null ? '' : activeCluster;
+  filterTable();
+}
+
+// ── Scatter Chart ──────────────────────────────────────────
+let scatterChart;
+function buildScatter(){
+  const datasets = DATA.clusters.map((c,i)=>({
+    label: CLUSTER_NAMES[i],
+    data: DATA.customers.filter(cu=>cu.cluster===c.id).map(cu=>({x:cu.income,y:cu.spending,id:cu.id})),
+    backgroundColor: COLORS[i]+'cc',
+    borderColor: COLORS[i],
+    borderWidth:1,
+    pointRadius:5,
+    pointHoverRadius:8,
+  }));
+  scatterChart = new Chart(document.getElementById('scatterCanvas'),{
+    type:'scatter',
+    data:{datasets},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{
+        legend:{display:false},
+        tooltip:{callbacks:{
+          label:d=>`ID ${d.raw.id} — Income: $${d.raw.x}k | Spending: ${d.raw.y}`
+        }}
+      },
+      scales:{
+        x:{title:{display:true,text:'Annual Income (k$)',color:'#9aa3b8'},ticks:{color:'#5a6280'},grid:{color:'#ffffff08'},min:0,max:145},
+        y:{title:{display:true,text:'Spending Score',color:'#9aa3b8'},ticks:{color:'#5a6280'},grid:{color:'#ffffff08'},min:-5,max:110}
+      }
+    }
+  });
+  // Legend
+  const leg = document.getElementById('scatterLegend');
+  DATA.clusters.forEach((c,i)=>{
+    leg.innerHTML+=`<div class="sleg"><div class="sleg-dot" style="background:${COLORS[i]}"></div>${CLUSTER_NAMES[i]} (${c.count})</div>`;
+  });
+}
+
+function updateScatter(){
+  scatterChart.data.datasets.forEach((ds,i)=>{
+    if(activeCluster===null){
+      ds.pointRadius=5; ds.backgroundColor=COLORS[i]+'cc';
+    } else if(i===activeCluster){
+      ds.pointRadius=7; ds.backgroundColor=COLORS[i]+'ff';
+    } else {
+      ds.pointRadius=3; ds.backgroundColor=COLORS[i]+'33';
+    }
+  });
+  scatterChart.update();
+}
+
+// ── Elbow Chart ────────────────────────────────────────────
+new Chart(document.getElementById('elbowCanvas'),{
+  type:'line',
+  data:{
+    labels:DATA.elbow.k_values,
+    datasets:[{
+      label:'Inertia (WCSS)',
+      data:DATA.elbow.inertias,
+      borderColor:'#6c8fff',
+      backgroundColor:'rgba(108,143,255,0.1)',
+      fill:true,
+      tension:0.4,
+      pointRadius:5,
+      pointBackgroundColor: DATA.elbow.k_values.map(k=>k===5?'#ff6b9d':'#6c8fff'),
+      pointRadius: DATA.elbow.k_values.map(k=>k===5?9:5),
+    }]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:d=>`Inertia: ${d.raw}`}}},
+    scales:{
+      x:{title:{display:true,text:'K (clusters)',color:'#9aa3b8'},ticks:{color:'#5a6280'},grid:{color:'#ffffff08'}},
+      y:{ticks:{color:'#5a6280'},grid:{color:'#ffffff08'}}
+    }
+  }
+});
+
+// ── Silhouette Chart ───────────────────────────────────────
+new Chart(document.getElementById('silCanvas'),{
+  type:'line',
+  data:{
+    labels:DATA.elbow.k_values,
+    datasets:[{
+      label:'Silhouette Score',
+      data:DATA.elbow.silhouette,
+      borderColor:'#ffb347',
+      backgroundColor:'rgba(255,179,71,0.1)',
+      fill:true,tension:0.4,
+      pointBackgroundColor: DATA.elbow.k_values.map(k=>k===5?'#ff6b9d':'#ffb347'),
+      pointRadius: DATA.elbow.k_values.map(k=>k===5?9:5),
+    }]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false}},
+    scales:{
+      x:{title:{display:true,text:'K (clusters)',color:'#9aa3b8'},ticks:{color:'#5a6280'},grid:{color:'#ffffff08'}},
+      y:{ticks:{color:'#5a6280'},grid:{color:'#ffffff08'},min:0.2,max:0.65}
+    }
+  }
+});
+
+// ── Size Bar ───────────────────────────────────────────────
+new Chart(document.getElementById('sizeCanvas'),{
+  type:'bar',
+  data:{
+    labels:['Average','High/High','Low/High','High/Low','Low/Low'],
+    datasets:[{
+      data:DATA.clusters.map(c=>c.count),
+      backgroundColor:COLORS.map(c=>c+'cc'),
+      borderColor:COLORS,borderWidth:1,borderRadius:6,
+    }]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:d=>`${d.raw} customers`}}},
+    scales:{
+      x:{ticks:{color:'#5a6280'},grid:{color:'#ffffff08'}},
+      y:{ticks:{color:'#5a6280'},grid:{color:'#ffffff08'}}
+    }
+  }
+});
+
+// ── Gender Bar ─────────────────────────────────────────────
+new Chart(document.getElementById('genderCanvas'),{
+  type:'bar',
+  data:{
+    labels:['Average','High/High','Low/High','High/Low','Low/Low'],
+    datasets:[
+      {label:'Male %',data:DATA.clusters.map(c=>c.male_pct),backgroundColor:'rgba(108,143,255,0.7)',borderColor:'#6c8fff',borderWidth:1,borderRadius:4},
+      {label:'Female %',data:DATA.clusters.map(c=>c.female_pct),backgroundColor:'rgba(255,107,157,0.7)',borderColor:'#ff6b9d',borderWidth:1,borderRadius:4}
+    ]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{
+      legend:{labels:{color:'#9aa3b8',boxWidth:12,font:{size:11}}},
+      tooltip:{callbacks:{label:d=>`${d.dataset.label}: ${d.raw}%`}}
+    },
+    scales:{
+      x:{ticks:{color:'#5a6280'},grid:{color:'#ffffff08'}},
+      y:{ticks:{color:'#5a6280',callback:v=>v+'%'},grid:{color:'#ffffff08'},max:75}
+    }
+  }
+});
+
+// ── Radar ──────────────────────────────────────────────────
+const rNorm=(v,min,max)=>((v-min)/(max-min)*100).toFixed(1);
+new Chart(document.getElementById('radarCanvas'),{
+  type:'radar',
+  data:{
+    labels:['Avg Age','Avg Income','Avg Spending','Count (norm)','Female %'],
+    datasets: DATA.clusters.map((c,i)=>({
+      label:CLUSTER_NAMES[i],
+      data:[
+        rNorm(c.avg_age,25,45),
+        rNorm(c.avg_income,25,89),
+        rNorm(c.avg_spending,17,83),
+        rNorm(c.count,22,81),
+        c.female_pct
+      ],
+      borderColor:COLORS[i],
+      backgroundColor:COLORS_ALPHA[i],
+      pointBackgroundColor:COLORS[i],
+      borderWidth:2,
+      pointRadius:4,
+    }))
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{labels:{color:'#9aa3b8',boxWidth:10,font:{size:11}}}},
+    scales:{r:{
+      ticks:{display:false,backdropColor:'transparent'},
+      grid:{color:'#ffffff15'},
+      angleLines:{color:'#ffffff15'},
+      pointLabels:{color:'#9aa3b8',font:{size:11}},
+      min:0,max:100
+    }}
+  }
+});
+
+// ── Table ──────────────────────────────────────────────────
+let currentPage=1, perPage=15, filteredData=[...DATA.customers];
+const badgeClass=['cb0','cb1','cb2','cb3','cb4'];
+const badgeNames=['Average','High/High','Low/High','High/Low','Low/Low'];
+
+const clusterFilter=document.getElementById('clusterFilter');
+DATA.clusters.forEach((c,i)=>{
+  clusterFilter.innerHTML+=`<option value="${c.id}">${CLUSTER_NAMES[i]}</option>`;
+});
+
+function filterTable(){
+  const q=document.getElementById('searchBox').value.toLowerCase();
+  const cf=document.getElementById('clusterFilter').value;
+  const gf=document.getElementById('genderFilter').value;
+  filteredData=DATA.customers.filter(c=>{
+    const matchQ=!q||(c.id+'').includes(q)||c.gender.toLowerCase().includes(q)||CLUSTER_NAMES[c.cluster].toLowerCase().includes(q);
+    const matchC=cf===''||c.cluster==cf;
+    const matchG=!gf||c.gender===gf;
+    return matchQ&&matchC&&matchG;
+  });
+  currentPage=1;
+  renderTable();
+}
+
+function renderTable(){
+  const start=(currentPage-1)*perPage, end=start+perPage;
+  const page=filteredData.slice(start,end);
+  const tbody=document.getElementById('tableBody');
+  tbody.innerHTML=page.map(c=>`
+    <tr>
+      <td>${c.id}</td>
+      <td>${c.gender}</td>
+      <td>${c.age}</td>
+      <td>${c.income}</td>
+      <td>${c.spending}</td>
+      <td><span class="cluster-badge ${badgeClass[c.cluster]}">${badgeNames[c.cluster]}</span></td>
+    </tr>
+  `).join('');
+  renderPagination();
+  document.getElementById('pgInfo').textContent=`Showing ${Math.min(start+1,filteredData.length)}–${Math.min(end,filteredData.length)} of ${filteredData.length}`;
+}
+
+function renderPagination(){
+  const total=Math.ceil(filteredData.length/perPage);
+  const pg=document.getElementById('pagination');
+  pg.innerHTML='';
+  const prev=document.createElement('button');
+  prev.className='pg-btn'; prev.textContent='←'; prev.disabled=currentPage===1;
+  prev.onclick=()=>{currentPage--;renderTable()};
+  pg.appendChild(prev);
+  for(let i=1;i<=total;i++){
+    if(i===1||i===total||Math.abs(i-currentPage)<=1){
+      const b=document.createElement('button');
+      b.className='pg-btn'+(i===currentPage?' active':'');
+      b.textContent=i; b.onclick=(()=>{const p=i;return()=>{currentPage=p;renderTable()}})();
+      pg.appendChild(b);
+    } else if(Math.abs(i-currentPage)===2){
+      const s=document.createElement('span');
+      s.style.cssText='color:var(--text3);font-size:12px;align-self:center';
+      s.textContent='…'; pg.appendChild(s);
+    }
+  }
+  const next=document.createElement('button');
+  next.className='pg-btn'; next.textContent='→'; next.disabled=currentPage===total;
+  next.onclick=()=>{currentPage++;renderTable()};
+  pg.appendChild(next);
+}
+
+document.getElementById('searchBox').addEventListener('input',filterTable);
+clusterFilter.addEventListener('change',()=>{
+  const v=clusterFilter.value;
+  activeCluster=v===''?null:parseInt(v);
+  document.querySelectorAll('.cluster-card').forEach(c=>c.classList.remove('active'));
+  if(activeCluster!==null) document.getElementById('cc'+activeCluster).classList.add('active');
+  updateScatter();
+  filterTable();
+});
+document.getElementById('genderFilter').addEventListener('change',filterTable);
+
+// ── Init ───────────────────────────────────────────────────
+buildClusterCards();
+buildScatter();
+renderTable();
+</script>
+</body>
+</html>
